@@ -1,4 +1,15 @@
 import test from 'node:test';
+import { pointOrder } from './compte-rendu-tokens.mjs';
+
+test('CRSANR5L17S2026O1N220 : le rang 277 reste dans le point précédent', () => {
+  const items = [
+    [261, 'point', '/point/13'], [276, 'point', '/point/14'],
+    [277, 'paragraphe', '/point/13/paragraphe/2'],
+    [279, 'paragraphe', '/point/14/paragraphe/1'],
+    [290, 'paragraphe', '/point/14/paragraphe/5'],
+  ].map(([rang, nature, chemin]) => ({rang, nature, chemin}));
+  assert.deepEqual(pointOrder(items).map(item => item.rang), [261, 277, 276, 279, 290]);
+});
 import assert from 'node:assert/strict';
 import { countPlenaryReport, indexPublishedDeputies, newMeta, parseCommissionReport } from './build-data.mjs';
 

@@ -4,8 +4,7 @@ import { createInterface } from 'node:readline';
 import { strict as assert } from 'node:assert';
 import { countPlenaryReport, indexPublishedDeputies, newMeta, parseCommissionReport, recordSpeech } from './build-data.mjs';
 
-// Snapshot 2027-01-01. See README for the query and scope of this comparison.
-const presidents = new Set(['PA607395','PA719412','PA720354','PA721202','PA722284','PA794994','PA795350','PA842311']);
+import { content, pointOrder, commissionTokens, presidents } from './compte-rendu-tokens.mjs';
 const horsAgenda = 'CRCANR5L17S2027PO675659N011';
 const published = JSON.parse(readFileSync(new URL('../data/parlementoscope.json', import.meta.url)));
 const deputies = new Map(published.deputes.map(({id, nom, civ}) => [id, {
@@ -15,13 +14,12 @@ const deputies = new Map(published.deputes.map(({id, nom, civ}) => [id, {
 }]));
 indexPublishedDeputies(deputies);
 const meta = newMeta();
-const content = source => source.texte?._ ?? source.texte ?? '';
 
 // Only rebuild the tokens consumed by the existing counter. These are not source documents.
 function plenary({jour, items}) {
   let xml = `<dateSeance>${jour.replaceAll('-', '')}</dateSeance>`;
   const stack = [];
-  for (const {chemin, nature, source} of items) {
+  for (const {chemin, nature, source} of pointOrder(items)) {
     while (stack.length && !chemin.startsWith(stack.at(-1) + '/')) {
       stack.pop();
       xml += '</point>';
@@ -40,13 +38,7 @@ function plenary({jour, items}) {
 }
 
 function commission({jour, items}) {
-  const html = items.map(({source}) => {
-    const name = source.orateurs?.orateur?.[0]?.nom;
-    const label = name ? `<strong>${name.replace(/\.$/, '')}.</strong> ` : '';
-    const body = content(source).replace(/<br\s*\/>\s*<br\s*\/>/gi, '</p><p>')
-      .replace(/<i>/g, '<em style="font-style:italic">').replace(/<\/i>/g, '</em>');
-    return `<p>${label}${body}</p>`;
-  }).join('');
+  const html = commissionTokens(items.map(item => item.source));
   const speeches = parseCommissionReport(html, {date: jour}, deputies);
   meta.reunionsCommissionAnalysees++;
   if (speeches.length) meta.comptesRendusCommissionAvecDiscours++;

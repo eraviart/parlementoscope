@@ -42,7 +42,17 @@ WHERE m->>'typeOrgane' IN ('COMPER','COM') AND m->>'dateFin' IS NULL
 LIMIT 30;
 ```
 
-Sur ce lot uniquement, `CRCANR5L17S2027PO675659N011` n’est pas référencé par l’agenda. Le contrôle réutilise les compteurs existants en reconstruisant les balises utiles à partir des points et paragraphes, pas les documents originaux. Les noms d’acteurs hors classement, les styles et les séparations du HTML ne sont pas tous récupérables. Le contrôle ne valide ni les thèmes ni les lieux ni les mandats historiques. Au 1er janvier 2027, le test différentiel reste rouge : 184 665 interventions contre 185 227 en séance, 66 349 contre 68 841 en commission. Ne pas remplacer les chiffres publiés sans comparaison des tours de parole sur les sources originales.
+Sur ce lot uniquement, `CRCANR5L17S2027PO675659N011` n’est pas référencé par l’agenda. Le contrôle réutilise les compteurs existants en reconstruisant les balises utiles à partir des points et paragraphes, pas les documents originaux. Les noms d’acteurs hors classement, les styles et les séparations du HTML ne sont pas tous récupérables. Le contrôle ne valide ni les thèmes ni les lieux ni les mandats historiques. Au 1er janvier 2027, **séances : 185 227 interventions et 573/573 totaux individuels identiques**. La première projection omettait l’ouverture et la fin des séances (+565 au rétablissement). Il faut aussi conserver chaque sous-arbre de point contigu (−3) : dans `CRSANR5L17S2026O1N220`, l’interruption 277 appartient au point précédent malgré le début du suivant au rang 276. La recomposition retrouve les 17 049 paragraphes de questions exclus. Cette égalité de comptes ne garantit pas l’identité de chaque discours.
+
+**Commissions : 66 349 contre 68 841**, seulement 243/573 totaux individuels égaux. Le comparatif reste rouge. Ne pas remplacer les chiffres publiés. Pour tester les pertes de structure avec le véritable parseur Tricoteuses, depuis le fork avec `ASSEMBLEE` pointant sur un clone local de `tricoteuses-assemblee` avec ses dépendances :
+
+```sh
+"$ASSEMBLEE/node_modules/.bin/tsx" scripts/diagnostic-commissions.mjs "$ASSEMBLEE"
+# Ajouter les deux dossiers pour comparer les pièces disponibles de même UID :
+"$ASSEMBLEE/node_modules/.bin/tsx" scripts/diagnostic-commissions.mjs "$ASSEMBLEE" "$HTML" "$JSON"
+```
+
+Les trois témoins synthétiques donnent des points nettoyés identiques pour deux HTML dont les comptages diffèrent : nom sans gras confondu avec une indication en italique ; balise coupant un mot au seuil de cinq mots ; paragraphe « Oui » supprimé entre deux tours. Ce ne sont pas des estimations de fréquence. La comparaison par UID refuse la maintenance, distingue les pièces dont les points ne sont pas reproductibles et signale le premier écart de député ou de nombre de mots. L’égalité des points ne prouve pas l’identité des HTML ; conserver aussi leur empreinte lors de la collecte.
 
 ### Méthode du classement des prises de parole
 
