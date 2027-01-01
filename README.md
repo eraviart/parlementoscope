@@ -22,6 +22,45 @@ node scripts/build-rapporteurs.mjs
 
 Le premier script télécharge les comptes rendus de séance, l'agenda des réunions et les données AMO10, puis réécrit `data/parlementoscope.json`. Les comptes rendus de commission sont mis en cache dans `/tmp/parlementoscope-cache/commissions` pour éviter de les retélécharger. Le second script télécharge les dossiers législatifs et les données AMO10, puis réécrit `data/rapporteurs.json`.
 
+### Groupes politiques à la date du débat (facultatif)
+
+Avec un jeton d’accès OAuth de Moulineuse autorisé pour `moulineuse:sql` dans la variable serveur `MOULINEUSE_TOKEN`, lancer `node scripts/build-data.mjs --groupes-historiques`. Ne pas publier le jeton. Le générateur lit les mandats GP de la XVIIe législature dans `canutes` via `query_sql`, par lots de 40 députés. Une erreur ou une réponse tronquée interrompt la génération avant publication.
+
+Le classement principal conserve le groupe actuel et propose, sous celui-ci, le détail des prises de parole par groupe à la date de chaque séance ou réunion (bornes incluses). Les mandats simultanés du même groupe ne doublent pas le compte. Deux groupes distincts donnent « Groupe ambigu » ; sans mandat daté, « Groupe inconnu ». Les non-inscrits (NI) restent distincts. La recherche porte toujours sur le groupe actuel.
+
+Sans cette option, aucun appel à Moulineuse : la ventilation reste absente, notamment sur les anciens JSON dont les agrégats mensuels ne permettent pas de reconstituer les journées. Tests hors ligne : `node --test scripts/groupes-seance.test.mjs`.
+
+### Rejouer uniquement les séances Tricoteuses (expérimental)
+
+Produire un NDJSON avec `verifier_comptes_rendus_xvii.ts` et l’option finale `--seances` selon la [procédure Canutes](https://git.tricoteuses.fr/logiciels/tricoteuses-assemblee-canutes/pulls/78). Les deux modes ci-dessous exigent l’empreinte du lot vérifié de 706 séances (1er janvier 2027). Un nouveau lot exige une nouvelle comparaison avant de changer l’empreinte.
+
+- `node scripts/compare-comptes-rendus.mjs chemin/vers/seances.ndjson --seances` : contrôle hors ligne des totaux de séance, y compris par député, et des exclusions de questions, sans lire les commissions.
+- `node scripts/build-data.mjs --seances-tricoteuses chemin/vers/seances.ndjson` : remplace seulement la lecture du ZIP des débats, vérifie les totaux de séance et écrit `data/parlementoscope.candidat.json`, **jamais** le classement publié. Les acteurs, l’agenda et les commissions utilisent toujours les sources habituelles et doivent être disponibles. L’option `--groupes-historiques` reste indépendante. Vérifier la couverture des commissions et les autres indicateurs avant toute publication.
+
+### Contrôle hors ligne des comptes rendus Tricoteuses (expérimental)
+
+`node scripts/compare-comptes-rendus.mjs chemin/vers/cr.ndjson` compare le [lot XVIIe relu via Moulineuse](https://git.tricoteuses.fr/logiciels/tricoteuses-assemblee-canutes/issues/77) à `data/parlementoscope.json`. Le script n’écrit rien et sort en erreur si les nombres d’interventions divergent par député. Ce n’est pas un remplacement de la collecte. Les identifiants et noms sont ceux des 573 fiches publiées ; les huit présidences exclues correspondent au résultat du 1er janvier 2027 de :
+
+```sql
+SELECT DISTINCT uid FROM assemblee.acteurs a
+CROSS JOIN LATERAL jsonb_array_elements(a.data->'mandats') m
+WHERE m->>'typeOrgane' IN ('COMPER','COM') AND m->>'dateFin' IS NULL
+  AND m->>'legislature'='17' AND m#>>'{infosQualite,codeQualite}' ~* '^présidente?$'
+LIMIT 30;
+```
+
+Sur ce lot uniquement, `CRCANR5L17S2027PO675659N011` n’est pas référencé par l’agenda. Le contrôle réutilise les compteurs existants en reconstruisant les balises utiles à partir des points et paragraphes, pas les documents originaux. Les noms d’acteurs hors classement, les styles et les séparations du HTML ne sont pas tous récupérables. Le contrôle ne valide ni les thèmes ni les lieux ni les mandats historiques. Au 1er janvier 2027, **séances : 185 227 interventions et 573/573 totaux individuels identiques**. La première projection omettait l’ouverture et la fin des séances (+565 au rétablissement). Il faut aussi conserver chaque sous-arbre de point contigu (−3) : dans `CRSANR5L17S2026O1N220`, l’interruption 277 appartient au point précédent malgré le début du suivant au rang 276. La recomposition retrouve les 17 049 paragraphes de questions exclus. Cette égalité de comptes ne garantit pas l’identité de chaque discours.
+
+**Commissions : 66 349 contre 68 841**, seulement 243/573 totaux individuels égaux. Le comparatif reste rouge. Ne pas remplacer les chiffres publiés. Pour tester les pertes de structure avec le véritable parseur Tricoteuses, depuis le fork avec `ASSEMBLEE` pointant sur un clone local de `tricoteuses-assemblee` avec ses dépendances :
+
+```sh
+"$ASSEMBLEE/node_modules/.bin/tsx" scripts/diagnostic-commissions.mjs "$ASSEMBLEE"
+# Ajouter les deux dossiers pour comparer les pièces disponibles de même UID :
+"$ASSEMBLEE/node_modules/.bin/tsx" scripts/diagnostic-commissions.mjs "$ASSEMBLEE" "$HTML" "$JSON"
+```
+
+Les trois témoins synthétiques donnent des points nettoyés identiques pour deux HTML dont les comptages diffèrent : nom sans gras confondu avec une indication en italique ; balise coupant un mot au seuil de cinq mots ; paragraphe « Oui » supprimé entre deux tours. Ce ne sont pas des estimations de fréquence. La comparaison par UID refuse la maintenance, distingue les pièces dont les points ne sont pas reproductibles et signale le premier écart de député ou de nombre de mots. L’égalité des points ne prouve pas l’identité des HTML ; conserver aussi leur empreinte lors de la collecte.
+
 ### Méthode du classement des prises de parole
 
 - La comparaison mensuelle utilise le dernier mois calendaire couvert et le mois calendaire immédiatement précédent ; le mois en cours peut être incomplet.

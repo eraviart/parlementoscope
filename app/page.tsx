@@ -103,7 +103,7 @@ export default function Home() {
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Rang</th><th>Député</th><th>Groupe</th><th>Prises de parole</th><th>Lieu principal</th><th>Dernier mois</th></tr></thead>
+          <thead><tr><th>Rang</th><th>Député</th><th>Groupe actuel</th><th>Prises de parole</th><th>Lieu principal</th><th>Dernier mois</th></tr></thead>
           <tbody>{visible.map((d, i) => {
             const current = d.recent.at(-1) ?? 0;
             const before = d.recent.at(-2) ?? 0;
@@ -117,6 +117,11 @@ export default function Home() {
               <td>
                 <GroupPill group={d.group} />
                 <small>{d.department}</small>
+                {d.speechesByGroup && d.total > 0 && <details>
+                  <summary>Paroles par groupe à la date du débat</summary>
+                  {Object.entries(d.speechesByGroup).map(([id, row]) =>
+                    <small key={id}>{row.nom} : {row.total.toLocaleString("fr-FR")}</small>)}
+                </details>}
               </td>
               <td className="number">{metric(d).toLocaleString("fr-FR")}</td>
               <td className="location-cell">

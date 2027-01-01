@@ -7,6 +7,8 @@ import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { chargerGroupes, compterParGroupe } from "./groupes-seance.mjs";
+import { replayPlenary } from "./compte-rendu-tokens.mjs";
 
 const execFileP = promisify(execFile);
 
@@ -282,6 +284,7 @@ function newMeta() {
 function recordSpeech(dep, speech, meta) {
   const month = monthKey(speech.date);
   dep.interventions += 1;
+  if (dep.parGroupe) compterParGroupe(dep, speech.date);
   dep.mots += speech.words;
   dep.monthly[month] = (dep.monthly[month] ?? 0) + 1;
   dep.themes[speech.theme] = (dep.themes[speech.theme] ?? 0) + 1;
@@ -330,8 +333,14 @@ async function countPlenaryInterventions(deputies, meta) {
 
   for (const file of files) {
     const xml = await readFile(path.join(crDir, file), "utf8");
+    countPlenaryReport(xml, deputies, meta);
+  }
+  console.log(`[plénière] ${meta.interventionsPleniere} prises de parole comptées`);
+}
+
+function countPlenaryReport(xml, deputies, meta) {
     const dateMatch = xml.match(/<dateSeance>(\d{4})(\d{2})(\d{2})/);
-    if (!dateMatch) continue;
+    if (!dateMatch) return;
     const iso = `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`;
     meta.seances += 1;
     if (!meta.dateMinSeance || iso < meta.dateMinSeance) meta.dateMinSeance = iso;
@@ -447,8 +456,6 @@ async function countPlenaryInterventions(deputies, meta) {
       }
     }
     closeGroup();
-  }
-  console.log(`[plénière] ${meta.interventionsPleniere} prises de parole comptées`);
 }
 
 function textValue(value) {
@@ -715,9 +722,24 @@ function topLocations(dep) {
 
 async function main() {
   const deputies = await loadDeputies();
+  if (process.argv.includes("--groupes-historiques")) await chargerGroupes(deputies);
   console.log(`[députés] ${deputies.size} députés en exercice (17e législature)`);
   const meta = newMeta();
-  await countPlenaryInterventions(deputies, meta);
+  const option = process.argv.indexOf("--seances-tricoteuses");
+  let seancesSha256;
+  if (option !== -1) {
+    const file = process.argv[option + 1];
+    if (!file || file.startsWith("--")) throw new Error("Un fichier NDJSON de séances est requis");
+    seancesSha256 = await replayPlenary(file, xml => countPlenaryReport(xml, deputies, meta));
+    const baseline = JSON.parse(await readFile("data/parlementoscope.json", "utf8"));
+    if (meta.interventionsPleniere !== baseline.couverture.interventionsPleniere ||
+        meta.paragraphesQuestionsGouvernementExclus !== baseline.couverture.paragraphesQuestionsGouvernementExclus ||
+        baseline.deputes.some(dep => deputies.get(dep.id)?.interventionsPleniere !== dep.interventionsPleniere)) {
+      throw new Error("Les totaux de séance divergent de la publication de référence");
+    }
+  } else {
+    await countPlenaryInterventions(deputies, meta);
+  }
   await countCommissionInterventions(deputies, meta);
   console.log(`[interventions] ${meta.interventionsTotal} prises de parole comptées`);
 
@@ -735,6 +757,7 @@ async function main() {
         circonscription: dep.circonscription,
         groupe: dep.groupe,
         groupeAbrev: dep.groupeAbrev,
+        interventionsParGroupe: dep.parGroupe,
         role: dep.role,
         commissions: dep.commissions,
         interventions: dep.interventions,
@@ -759,6 +782,7 @@ async function main() {
     source: {
       nom: "Assemblée nationale — données ouvertes (comptes rendus de séance et de commission, Agenda, AMO10)",
       urls: [SOURCES.debats.url, SOURCES.agenda.url, SOURCES.acteurs.url],
+      seancesSha256,
     },
     legislature: 17,
     couverture: {
@@ -798,15 +822,24 @@ async function main() {
   };
 
   await mkdir("data", { recursive: true });
-  await writeFile("data/parlementoscope.json", JSON.stringify(out, null, 1));
-  console.log(`[écrit] data/parlementoscope.json (${list.length} députés)`);
+  const destination = seancesSha256 ? "data/parlementoscope.candidat.json" : "data/parlementoscope.json";
+  await writeFile(destination, JSON.stringify(out, null, 1));
+  console.log(`[écrit] ${destination} (${list.length} députés)`);
 
-  await rm(path.join(CACHE, "debats"), { recursive: true, force: true });
+  if (!seancesSha256) await rm(path.join(CACHE, "debats"), { recursive: true, force: true });
   await rm(path.join(CACHE, "acteurs"), { recursive: true, force: true });
   await rm(path.join(CACHE, "agenda"), { recursive: true, force: true });
 }
 
-main().catch((error) => {
+export function indexPublishedDeputies(deputies) {
+  DEPUTY_BY_NAME = new Map();
+  KNOWN_ACTOR_NAMES = new Set();
+  for (const dep of deputies.values()) addActorNames(dep.civ, "", dep.nom, dep.id, DEPUTY_BY_NAME);
+}
+
+export { countPlenaryReport, newMeta, parseCommissionReport, recordSpeech };
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
