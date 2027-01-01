@@ -30,6 +30,20 @@ Le classement principal conserve le groupe actuel et propose, sous celui-ci, le 
 
 Sans cette option, aucun appel à Moulineuse : la ventilation reste absente, notamment sur les anciens JSON dont les agrégats mensuels ne permettent pas de reconstituer les journées. Tests hors ligne : `node --test scripts/groupes-seance.test.mjs`.
 
+### Contrôle hors ligne des comptes rendus Tricoteuses (expérimental)
+
+`node scripts/compare-comptes-rendus.mjs chemin/vers/cr.ndjson` compare le [lot XVIIe relu via Moulineuse](https://git.tricoteuses.fr/logiciels/tricoteuses-assemblee-canutes/issues/77) à `data/parlementoscope.json`. Le script n’écrit rien et sort en erreur si les nombres d’interventions divergent par député. Ce n’est pas un remplacement de la collecte. Les identifiants et noms sont ceux des 573 fiches publiées ; les huit présidences exclues correspondent au résultat du 1er janvier 2027 de :
+
+```sql
+SELECT DISTINCT uid FROM assemblee.acteurs a
+CROSS JOIN LATERAL jsonb_array_elements(a.data->'mandats') m
+WHERE m->>'typeOrgane' IN ('COMPER','COM') AND m->>'dateFin' IS NULL
+  AND m->>'legislature'='17' AND m#>>'{infosQualite,codeQualite}' ~* '^présidente?$'
+LIMIT 30;
+```
+
+Sur ce lot uniquement, `CRCANR5L17S2027PO675659N011` n’est pas référencé par l’agenda. Le contrôle réutilise les compteurs existants en reconstruisant les balises utiles à partir des points et paragraphes, pas les documents originaux. Les noms d’acteurs hors classement, les styles et les séparations du HTML ne sont pas tous récupérables. Le contrôle ne valide ni les thèmes ni les lieux ni les mandats historiques. Au 1er janvier 2027, le test différentiel reste rouge : 184 665 interventions contre 185 227 en séance, 66 349 contre 68 841 en commission. Ne pas remplacer les chiffres publiés sans comparaison des tours de parole sur les sources originales.
+
 ### Méthode du classement des prises de parole
 
 - La comparaison mensuelle utilise le dernier mois calendaire couvert et le mois calendaire immédiatement précédent ; le mois en cours peut être incomplet.

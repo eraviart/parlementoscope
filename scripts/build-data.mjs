@@ -332,8 +332,14 @@ async function countPlenaryInterventions(deputies, meta) {
 
   for (const file of files) {
     const xml = await readFile(path.join(crDir, file), "utf8");
+    countPlenaryReport(xml, deputies, meta);
+  }
+  console.log(`[plénière] ${meta.interventionsPleniere} prises de parole comptées`);
+}
+
+function countPlenaryReport(xml, deputies, meta) {
     const dateMatch = xml.match(/<dateSeance>(\d{4})(\d{2})(\d{2})/);
-    if (!dateMatch) continue;
+    if (!dateMatch) return;
     const iso = `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`;
     meta.seances += 1;
     if (!meta.dateMinSeance || iso < meta.dateMinSeance) meta.dateMinSeance = iso;
@@ -449,8 +455,6 @@ async function countPlenaryInterventions(deputies, meta) {
       }
     }
     closeGroup();
-  }
-  console.log(`[plénière] ${meta.interventionsPleniere} prises de parole comptées`);
 }
 
 function textValue(value) {
@@ -810,7 +814,15 @@ async function main() {
   await rm(path.join(CACHE, "agenda"), { recursive: true, force: true });
 }
 
-main().catch((error) => {
+export function indexPublishedDeputies(deputies) {
+  DEPUTY_BY_NAME = new Map();
+  KNOWN_ACTOR_NAMES = new Set();
+  for (const dep of deputies.values()) addActorNames(dep.civ, "", dep.nom, dep.id, DEPUTY_BY_NAME);
+}
+
+export { countPlenaryReport, newMeta, parseCommissionReport, recordSpeech };
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
