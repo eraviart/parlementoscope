@@ -111,7 +111,7 @@ export default function Home() {
             return <tr key={d.id}>
               <td className="rank">{(safePage - 1) * PER_PAGE + i + 1}</td>
               <td>
-                <strong>{d.name}</strong>
+                <DeputyName deputy={d} />
                 {d.role && <small className="role">{d.role}</small>}
               </td>
               <td>
@@ -157,7 +157,7 @@ export default function Home() {
             <thead><tr><th>Rang</th><th>Député</th><th>Prises de parole</th></tr></thead>
             <tbody>{topByTopic.map(({ d, n }, i) => <tr key={d.id}>
               <td className="rank">{i + 1}</td>
-              <td><strong>{d.name}</strong> <GroupPill group={d.group} /></td>
+              <td><DeputyName deputy={d} /> <GroupPill group={d.group} /></td>
               <td className="number">{n.toLocaleString("fr-FR")}</td>
             </tr>)}</tbody>
           </table>
@@ -174,7 +174,7 @@ export default function Home() {
             <thead><tr><th>Rang</th><th>Député</th><th>Prises de parole</th></tr></thead>
             <tbody>{topByCommission.map(({ d, n }, i) => <tr key={d.id}>
               <td className="rank">{i + 1}</td>
-              <td><strong>{d.name}</strong> <GroupPill group={d.group} /></td>
+              <td><DeputyName deputy={d} /> <GroupPill group={d.group} /></td>
               <td className="number">{n.toLocaleString("fr-FR")}</td>
             </tr>)}</tbody>
           </table>
@@ -195,7 +195,7 @@ export default function Home() {
           <thead><tr><th>Rang</th><th>Député</th><th>Groupe</th><th>Dossiers de loi</th></tr></thead>
           <tbody>{visibleRapporteurs.map((d, i) => <tr key={d.id}>
             <td className="rank">{(safeRapporteurPage - 1) * PER_PAGE + i + 1}</td>
-            <td><strong>{d.name}</strong><small>{d.department}</small></td>
+            <td><DeputyName deputy={d} /><small>{d.department}</small></td>
             <td><GroupPill group={d.group} /></td>
             <td className="number">{d.total.toLocaleString("fr-FR")}</td>
           </tr>)}</tbody>
@@ -229,6 +229,15 @@ function DeltaChip({ delta, compact, label }: { delta: number; compact?: boolean
     {Math.abs(delta).toLocaleString("fr-FR")}
     {!compact && <small> {label}</small>}
   </span>;
+}
+
+function DeputyName({ deputy }: { deputy: { id: string; name: string } }) {
+  const { id, name } = deputy;
+  if (!/^PA\d+$/.test(id)) return <strong>{name}</strong>;
+  return <strong><a className="deputy-link" href={`https://www.tricoteuses.fr/assemblee/acteurs/${id}`}
+    target="_blank" rel="noreferrer" aria-label={`${name} — fiche Tricoteuses (nouvel onglet)`}>
+    {name} <span aria-hidden="true">↗</span>
+  </a></strong>;
 }
 
 function GroupPill({ group }: { group: string }) {
