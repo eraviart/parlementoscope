@@ -22,6 +22,14 @@ node scripts/build-rapporteurs.mjs
 
 Le premier script télécharge les comptes rendus de séance, l'agenda des réunions et les données AMO10, puis réécrit `data/parlementoscope.json`. Les comptes rendus de commission sont mis en cache dans `/tmp/parlementoscope-cache/commissions` pour éviter de les retélécharger. Le second script télécharge les dossiers législatifs et les données AMO10, puis réécrit `data/rapporteurs.json`.
 
+### Groupes politiques à la date du débat (facultatif)
+
+Avec un jeton d’accès OAuth de Moulineuse autorisé pour `moulineuse:sql` dans la variable serveur `MOULINEUSE_TOKEN`, lancer `node scripts/build-data.mjs --groupes-historiques`. Ne pas publier le jeton. Le générateur lit les mandats GP de la XVIIe législature dans `canutes` via `query_sql`, par lots de 40 députés. Une erreur ou une réponse tronquée interrompt la génération avant publication.
+
+Le classement principal conserve le groupe actuel et propose, sous celui-ci, le détail des prises de parole par groupe à la date de chaque séance ou réunion (bornes incluses). Les mandats simultanés du même groupe ne doublent pas le compte. Deux groupes distincts donnent « Groupe ambigu » ; sans mandat daté, « Groupe inconnu ». Les non-inscrits (NI) restent distincts. La recherche porte toujours sur le groupe actuel.
+
+Sans cette option, aucun appel à Moulineuse : la ventilation reste absente, notamment sur les anciens JSON dont les agrégats mensuels ne permettent pas de reconstituer les journées. Tests hors ligne : `node --test scripts/groupes-seance.test.mjs`.
+
 ### Méthode du classement des prises de parole
 
 - La comparaison mensuelle utilise le dernier mois calendaire couvert et le mois calendaire immédiatement précédent ; le mois en cours peut être incomplet.

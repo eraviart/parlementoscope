@@ -19,6 +19,7 @@ type RawDeputy = {
   role: string | null;
   commissions: string[];
   interventions: number;
+  interventionsParGroupe?: Record<string, { nom: string; total: number }>;
   interventionsPleniere: number;
   interventionsCommission: number;
   themes: Record<string, number>;
@@ -53,6 +54,7 @@ export type Deputy = {
   id: string;
   name: string;
   group: string;
+  speechesByGroup?: RawDeputy["interventionsParGroupe"];
   department: string;
   role: string | null;
   total: number;
@@ -74,6 +76,7 @@ export const deputies: Deputy[] = data.deputes.filter((d) => !idsExclusDesClasse
   id: d.id,
   name: d.nom,
   group: d.groupeAbrev ?? d.groupe ?? "Sans groupe",
+  speechesByGroup: d.interventionsParGroupe,
   department: d.departement ?? "Non renseigné",
   role: d.role,
   total: d.interventions,

@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { chargerGroupes, compterParGroupe } from "./groupes-seance.mjs";
 
 const execFileP = promisify(execFile);
 
@@ -282,6 +283,7 @@ function newMeta() {
 function recordSpeech(dep, speech, meta) {
   const month = monthKey(speech.date);
   dep.interventions += 1;
+  if (dep.parGroupe) compterParGroupe(dep, speech.date);
   dep.mots += speech.words;
   dep.monthly[month] = (dep.monthly[month] ?? 0) + 1;
   dep.themes[speech.theme] = (dep.themes[speech.theme] ?? 0) + 1;
@@ -715,6 +717,7 @@ function topLocations(dep) {
 
 async function main() {
   const deputies = await loadDeputies();
+  if (process.argv.includes("--groupes-historiques")) await chargerGroupes(deputies);
   console.log(`[députés] ${deputies.size} députés en exercice (17e législature)`);
   const meta = newMeta();
   await countPlenaryInterventions(deputies, meta);
@@ -735,6 +738,7 @@ async function main() {
         circonscription: dep.circonscription,
         groupe: dep.groupe,
         groupeAbrev: dep.groupeAbrev,
+        interventionsParGroupe: dep.parGroupe,
         role: dep.role,
         commissions: dep.commissions,
         interventions: dep.interventions,
