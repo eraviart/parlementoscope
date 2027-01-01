@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import { strict as assert } from 'node:assert';
 import { countPlenaryReport, indexPublishedDeputies, newMeta, parseCommissionReport, recordSpeech } from './build-data.mjs';
 
-import { content, pointOrder, commissionTokens, presidents } from './compte-rendu-tokens.mjs';
+import { plenaryTokens, replayPlenary, commissionTokens, presidents } from './compte-rendu-tokens.mjs';
 const horsAgenda = 'CRCANR5L17S2027PO675659N011';
 const published = JSON.parse(readFileSync(new URL('../data/parlementoscope.json', import.meta.url)));
 const deputies = new Map(published.deputes.map(({id, nom, civ}) => [id, {
@@ -15,26 +15,16 @@ const deputies = new Map(published.deputes.map(({id, nom, civ}) => [id, {
 indexPublishedDeputies(deputies);
 const meta = newMeta();
 
-// Only rebuild the tokens consumed by the existing counter. These are not source documents.
-function plenary({jour, items}) {
-  let xml = `<dateSeance>${jour.replaceAll('-', '')}</dateSeance>`;
-  const stack = [];
-  for (const {chemin, nature, source} of pointOrder(items)) {
-    while (stack.length && !chemin.startsWith(stack.at(-1) + '/')) {
-      stack.pop();
-      xml += '</point>';
-    }
-    if (nature !== 'point' && nature !== 'paragraphe') continue;
-    const attrs = ['nivpoint','code_grammaire','id_acteur','code_style'].filter(k => source[k])
-      .map(k => `${k}="${String(source[k]).replace(/["<>]/g, '')}"`).join(' ');
-    xml += `<${nature} ${attrs}>`;
-    const quality = source.orateurs?.orateur?.[0]?.qualite;
-    if (quality) xml += `<qualite>${quality}</qualite>`;
-    if (source.texte) xml += `<texte>${content(source)}</texte>`;
-    if (nature === 'point') stack.push(chemin);
-    else xml += '</paragraphe>';
-  }
-  countPlenaryReport(xml + '</point>'.repeat(stack.length), deputies, meta);
+if (process.argv[3] === '--seances') {
+  const digest = await replayPlenary(process.argv[2], xml => countPlenaryReport(xml, deputies, meta));
+  assert.equal(meta.seances, published.couverture.seancesAnalysees);
+  assert.equal(meta.interventionsPleniere, published.couverture.interventionsPleniere);
+  assert.equal(meta.paragraphesQuestionsGouvernementExclus, published.couverture.paragraphesQuestionsGouvernementExclus);
+  for (const dep of published.deputes) assert.equal(deputies.get(dep.id).interventionsPleniere, dep.interventionsPleniere, dep.id);
+  console.log({digest, seances:meta.seances, interventions:meta.interventionsPleniere, deputes:deputies.size, questionsExclues:meta.paragraphesQuestionsGouvernementExclus});
+  process.exitCode = 0;
+} else {
+  await compareAll();
 }
 
 function commission({jour, items}) {
@@ -45,6 +35,7 @@ function commission({jour, items}) {
   for (const speech of speeches) recordSpeech(speech.dep, speech, meta);
 }
 
+async function compareAll() {
 const seen = new Set();
 assert(process.argv[2], 'Expected NDJSON from verifier_comptes_rendus_xvii');
 for await (const line of createInterface({input:createReadStream(process.argv[2])})) {
@@ -52,7 +43,7 @@ for await (const line of createInterface({input:createReadStream(process.argv[2]
   assert(!seen.has(report.uid));
   seen.add(report.uid);
   assert.equal(report.taille, report.items.length);
-  if (report.uid.startsWith('CRS')) plenary(report);
+  if (report.uid.startsWith('CRS')) countPlenaryReport(plenaryTokens(report), deputies, meta);
   else if (report.uid !== horsAgenda) commission(report);
 }
 for (const key of ['seances','reunionsCommissionAnalysees','comptesRendusCommissionAvecDiscours','paragraphesQuestionsGouvernementExclus','interventionsPleniere','interventionsCommission']) {
@@ -66,3 +57,4 @@ for (const key of ['interventionsPleniere','interventionsCommission','mots']) {
 assert.equal(meta.seances, published.couverture.seancesAnalysees);
 assert.equal(meta.reunionsCommissionAnalysees, published.couverture.reunionsCommissionAnalysees);
 if (published.deputes.some(dep => dep.interventionsPleniere !== deputies.get(dep.id).interventionsPleniere || dep.interventionsCommission !== deputies.get(dep.id).interventionsCommission)) process.exitCode = 1;
+}

@@ -30,6 +30,13 @@ Le classement principal conserve le groupe actuel et propose, sous celui-ci, le 
 
 Sans cette option, aucun appel à Moulineuse : la ventilation reste absente, notamment sur les anciens JSON dont les agrégats mensuels ne permettent pas de reconstituer les journées. Tests hors ligne : `node --test scripts/groupes-seance.test.mjs`.
 
+### Rejouer uniquement les séances Tricoteuses (expérimental)
+
+Produire un NDJSON avec `verifier_comptes_rendus_xvii.ts` et l’option finale `--seances` selon la [procédure Canutes](https://git.tricoteuses.fr/logiciels/tricoteuses-assemblee-canutes/pulls/78). Les deux modes ci-dessous exigent l’empreinte du lot vérifié de 706 séances (1er janvier 2027). Un nouveau lot exige une nouvelle comparaison avant de changer l’empreinte.
+
+- `node scripts/compare-comptes-rendus.mjs chemin/vers/seances.ndjson --seances` : contrôle hors ligne des totaux de séance, y compris par député, et des exclusions de questions, sans lire les commissions.
+- `node scripts/build-data.mjs --seances-tricoteuses chemin/vers/seances.ndjson` : remplace seulement la lecture du ZIP des débats, vérifie les totaux de séance et écrit `data/parlementoscope.candidat.json`, **jamais** le classement publié. Les acteurs, l’agenda et les commissions utilisent toujours les sources habituelles et doivent être disponibles. L’option `--groupes-historiques` reste indépendante. Vérifier la couverture des commissions et les autres indicateurs avant toute publication.
+
 ### Contrôle hors ligne des comptes rendus Tricoteuses (expérimental)
 
 `node scripts/compare-comptes-rendus.mjs chemin/vers/cr.ndjson` compare le [lot XVIIe relu via Moulineuse](https://git.tricoteuses.fr/logiciels/tricoteuses-assemblee-canutes/issues/77) à `data/parlementoscope.json`. Le script n’écrit rien et sort en erreur si les nombres d’interventions divergent par député. Ce n’est pas un remplacement de la collecte. Les identifiants et noms sont ceux des 573 fiches publiées ; les huit présidences exclues correspondent au résultat du 1er janvier 2027 de :

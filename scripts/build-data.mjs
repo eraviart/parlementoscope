@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { chargerGroupes, compterParGroupe } from "./groupes-seance.mjs";
+import { replayPlenary } from "./compte-rendu-tokens.mjs";
 
 const execFileP = promisify(execFile);
 
@@ -724,7 +725,21 @@ async function main() {
   if (process.argv.includes("--groupes-historiques")) await chargerGroupes(deputies);
   console.log(`[députés] ${deputies.size} députés en exercice (17e législature)`);
   const meta = newMeta();
-  await countPlenaryInterventions(deputies, meta);
+  const option = process.argv.indexOf("--seances-tricoteuses");
+  let seancesSha256;
+  if (option !== -1) {
+    const file = process.argv[option + 1];
+    if (!file || file.startsWith("--")) throw new Error("Un fichier NDJSON de séances est requis");
+    seancesSha256 = await replayPlenary(file, xml => countPlenaryReport(xml, deputies, meta));
+    const baseline = JSON.parse(await readFile("data/parlementoscope.json", "utf8"));
+    if (meta.interventionsPleniere !== baseline.couverture.interventionsPleniere ||
+        meta.paragraphesQuestionsGouvernementExclus !== baseline.couverture.paragraphesQuestionsGouvernementExclus ||
+        baseline.deputes.some(dep => deputies.get(dep.id)?.interventionsPleniere !== dep.interventionsPleniere)) {
+      throw new Error("Les totaux de séance divergent de la publication de référence");
+    }
+  } else {
+    await countPlenaryInterventions(deputies, meta);
+  }
   await countCommissionInterventions(deputies, meta);
   console.log(`[interventions] ${meta.interventionsTotal} prises de parole comptées`);
 
@@ -767,6 +782,7 @@ async function main() {
     source: {
       nom: "Assemblée nationale — données ouvertes (comptes rendus de séance et de commission, Agenda, AMO10)",
       urls: [SOURCES.debats.url, SOURCES.agenda.url, SOURCES.acteurs.url],
+      seancesSha256,
     },
     legislature: 17,
     couverture: {
@@ -806,10 +822,11 @@ async function main() {
   };
 
   await mkdir("data", { recursive: true });
-  await writeFile("data/parlementoscope.json", JSON.stringify(out, null, 1));
-  console.log(`[écrit] data/parlementoscope.json (${list.length} députés)`);
+  const destination = seancesSha256 ? "data/parlementoscope.candidat.json" : "data/parlementoscope.json";
+  await writeFile(destination, JSON.stringify(out, null, 1));
+  console.log(`[écrit] ${destination} (${list.length} députés)`);
 
-  await rm(path.join(CACHE, "debats"), { recursive: true, force: true });
+  if (!seancesSha256) await rm(path.join(CACHE, "debats"), { recursive: true, force: true });
   await rm(path.join(CACHE, "acteurs"), { recursive: true, force: true });
   await rm(path.join(CACHE, "agenda"), { recursive: true, force: true });
 }

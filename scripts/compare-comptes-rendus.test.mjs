@@ -1,5 +1,18 @@
 import test from 'node:test';
-import { pointOrder } from './compte-rendu-tokens.mjs';
+import { pointOrder, replayPlenary } from './compte-rendu-tokens.mjs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+test('la reprise de séances refuse un lot incomplet, dupliqué ou de commission', async t => {
+  const dir = mkdtempSync(join(import.meta.dirname, '.replay-'));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  const path = join(dir, 'lot.ndjson');
+  const line = JSON.stringify({uid:'CRSANR5L17S2026O1N220', jour:'2026-05-01', taille:0, items:[]});
+  for (const data of [line, `${line}\n${line}`, line.replace('CRS','CRC')]) {
+    writeFileSync(path, data);
+    await assert.rejects(replayPlenary(path, () => {}), /Export différent|incohérente/);
+  }
+});
 
 test('CRSANR5L17S2026O1N220 : le rang 277 reste dans le point précédent', () => {
   const items = [
